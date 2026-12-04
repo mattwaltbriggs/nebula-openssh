@@ -6,6 +6,38 @@ TEMPLATE=/etc/nebula-mdns/services.conf
 RUN=/var/run/mdns-services.conf
 HOST=nebula.local
 PID=/var/run/mdns-announce.pid
+LOG=/var/log/mdns-announce.log
+
+has_ipv4() {
+	ifconfig 2>/dev/null | grep 'inet addr:' | grep -qv 'addr:127\.'
+}
+
+current_ipv4() {
+	ifconfig 2>/dev/null | grep 'inet addr:' | grep -v 'addr:127\.' | head -1
+}
+
+supervise() {
+	child=
+	trap '[ -n "$child" ] && kill $child 2>/dev/null; exit 0' TERM INT
+	waited=0
+	while ! has_ipv4; do
+		[ $waited -ge 600 ] && exit 1
+		sleep 2
+		waited=$((waited + 2))
+	done
+	while :; do
+		ip_seen=`current_ipv4`
+		$MDNS -c $RUN -n $HOST >>$LOG 2>&1 &
+		child=$!
+		while kill -0 $child 2>/dev/null; do
+			sleep 5
+			[ "`current_ipv4`" = "$ip_seen" ] || { kill $child 2>/dev/null; break; }
+		done
+		wait $child 2>/dev/null
+		child=
+		sleep 3
+	done
+}
 
 start() {
 	echo "starting mdns-announce ($HOST)..."
@@ -16,19 +48,20 @@ start() {
 	PORT=`awk '/^Port /{print $2}' $SSHD_CONF 2>/dev/null | tail -1`
 	PORT=${PORT:-22}
 	sed "s/@SSH_PORT@/$PORT/g" $TEMPLATE > $RUN
-	$MDNS -c $RUN -n $HOST >/dev/null 2>&1 &
+	supervise >/dev/null 2>&1 &
 	echo $! > $PID
 	}
 
 stop() {
 	echo "stopping mdns-announce..."
 	[ -f $PID ] && kill `cat $PID` 2>/dev/null
+	killall -q mdns-announce
 	rm -f $PID
 	}
 
 status() {
 	if [ -f $PID ] && kill -0 `cat $PID` 2>/dev/null; then
-		echo "mdns-announce is running, PID `cat $PID`"
+		echo "mdns-announce supervisor is running, PID `cat $PID`"
 	else
 		echo "mdns-announce is not running"
 	fi
