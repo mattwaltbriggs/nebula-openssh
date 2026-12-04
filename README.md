@@ -193,6 +193,35 @@ dns-sd -L "Nebula Fluidd" _http._tcp local # host, port and path for one service
 
 To run it by hand: `/usr/sbin/mdns-announce -c <config> [-n <host>.local] [-a <ipv4>] [-i <ipv4>]`.
 
+## OctoEverywhere on the pad
+
+The OctoEverywhere service runs from `/usr/data/octoeverywhere-env`. That venv has to match the
+Python under `/usr/data/opt`, which is Python 3.14 on the current firmware. If the service dies at
+startup with `ModuleNotFoundError`, rebuild the venv on the pad:
+
+```sh
+/usr/data/opt/bin/python3.14 -m pip install virtualenv
+/usr/data/opt/bin/python3.14 -m virtualenv /usr/data/octoeverywhere-env.new
+grep -v '^pillow' /usr/data/octoeverywhere/requirements.txt > /tmp/oe-req.txt
+/usr/data/octoeverywhere-env.new/bin/pip install -r /tmp/oe-req.txt
+mv /usr/data/octoeverywhere-env /usr/data/octoeverywhere-env.old
+mv /usr/data/octoeverywhere-env.new /usr/data/octoeverywhere-env
+/etc/init.d/S66octoeverywhere_service restart
+```
+
+Check `/usr/data/printer_data/logs/octoeverywhere.log` for `Handshake complete`. Don't restart
+repeatedly: OctoEverywhere rate-limits rapid reconnects.
+
+`pillow` is left out because it has no MIPS wheel and can't be built on the pad. Without it,
+OctoEverywhere notifications have no images.
+
+The pad's OctoEverywhere camera capture can't resolve `nebula.local` through mDNS, so point the
+name at the loopback address on the pad only. LAN devices still use mDNS:
+
+```sh
+echo "127.0.0.1	nebula.local" >> /etc/hosts
+```
+
 ## Known limitations
 
 - No PAM, no syslog-based auth auditing, no seccomp sandbox.
