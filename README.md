@@ -6,7 +6,7 @@ soft-float, Linux 4.4.94, glibc 2.29 system):
 | Package | Version | What it does |
 | --- | --- | --- |
 | `openssh-nebula` | 10.6p2-4 | OpenSSH 10.6p2 `sshd` server, plus `ssh`, `ssh-keygen`, `scp`, `sftp-server` |
-| `nebula-mdns` | 1.2-1 | Announces `nebula.local` and its services over mDNS (Bonjour) at startup |
+| `nebula-mdns` | 1.3-1 | Announces `nebula.local` and its services over mDNS (Bonjour) at startup |
 | `nebula-printerwatch` | 1.0-1 | Watches the 3D printer motherboard connection and primes the pad for printing when it powers back on |
 
 Install `openssh-nebula` first. `nebula-mdns` is optional, but it's what lets you use
@@ -66,7 +66,7 @@ since they are conffiles. Keep your version of `sshd_config`, and make sure it c
 
 ```sh
 rm -f /etc/init.d/S42mdns      # only if you copied one there by hand
-opkg install /root/nebula-mdns_1.2-1_mipsel-3.4.ipk
+opkg install /root/nebula-mdns_1.3-1_mipsel-3.4.ipk
 ```
 
 ### 3. Install nebula-printerwatch (optional, depends on the printer services)
