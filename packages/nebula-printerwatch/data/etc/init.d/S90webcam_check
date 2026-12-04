@@ -1,0 +1,25 @@
+#!/bin/sh
+
+SCRIPT=/etc/printerwatch/webcam_check.py
+PID=/var/run/webcam_check.pid
+
+case "$1" in
+	start)
+		echo "starting webcam check..."
+		/usr/bin/python3 $SCRIPT >/dev/null 2>&1 &
+		echo $! > $PID
+		;;
+	stop)
+		[ -f $PID ] && kill `cat $PID` 2>/dev/null
+		rm -f $PID
+		;;
+	status)
+		echo "webcam check runs once at boot; see /var/log/webcam_check.log"
+		;;
+	*)
+		echo "Usage: $0 (start|stop|status)"
+		exit 1
+		;;
+esac
+
+exit 0
