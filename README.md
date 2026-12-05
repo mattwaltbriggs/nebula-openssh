@@ -294,6 +294,11 @@ installed into a temporary venv if it is not already on `PATH`:
 build/build-shapely.sh
 ```
 
+A prebuilt archive is attached to the [Shapely 1.8.5 + GEOS 3.9.5
+release](https://github.com/mattwaltbriggs/nebula-openssh/releases/tag/shapely-1.8.5). If you
+only need to install it, use that instead of building; the release notes have the download,
+backup, extract, verify and rollback commands.
+
 The build works in `~/nebula-shapely` by default (set `WORK=` to change that). The staged
 result is `$HOME/nebula-shapely/out`, containing `shapely/` and `Shapely-1.8.5.dist-info/`.
 Copy both into Moonraker's site-packages, replacing any previous copy. Use one `rsync` per
