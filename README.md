@@ -22,6 +22,8 @@ Install `openssh-nebula` first. `nebula-mdns` is optional, but it's what lets yo
 | `packages/nebula-printerwatch/` | Control files, `S43printerwatch` boot script, watcher and prime config |
 | `mdns/mdns-announce.c` | Source for the mDNS responder used by `nebula-mdns` |
 | `build/build.sh` | Rebuilds everything from upstream source tarballs |
+| `build/build-pillow.sh` | Cross-builds Pillow for OctoEverywhere |
+| `build/build-shapely.sh` | Cross-builds GEOS and stages Shapely for Moonraker |
 | `make-ipk.py` | Builds the `.ipk` files from `packages/` |
 
 ## Why it's built this way
@@ -268,6 +270,70 @@ name at the loopback address on the pad only. LAN devices still use mDNS:
 ```sh
 echo "127.0.0.1	nebula.local" >> /etc/hosts
 ```
+
+## Moonraker object processing (Shapely + GEOS)
+
+Moonraker can rewrite uploaded G-code with `EXCLUDE_OBJECT_DEFINE` entries so Fluidd,
+Mainsail and Klipper can exclude individual objects. That feature imports Shapely, which is
+not in the pad's Moonraker virtualenv and has no MIPS wheel on PyPI. Without it Moonraker logs
+a Shapely warning and falls back to a simpler hull, or skips object processing.
+
+Shapely itself is pure Python and loads GEOS through `ctypes`, so only GEOS has to be
+compiled. `build/build-shapely.sh` cross-builds GEOS 3.9.5 and stages Shapely 1.8.5 with the
+shared libraries in `shapely/.libs`.
+
+This target is **not** the same as the OpenSSH packages. Moonraker runs on the pad's system
+Python 3.8 (`/usr/data/moonraker/moonraker-env`), so the libraries target MIPS32r2
+little-endian, hard-float FP64, nan2008 and glibc 2.29 (the system libc), not Entware's
+soft-float glibc 2.27.
+
+The script needs `curl`, `tar`, `python3`, `cmake` and an LLVM `llvm-strip`. `patchelf` is
+installed into a temporary venv if it is not already on `PATH`:
+
+```sh
+build/build-shapely.sh
+```
+
+The build works in `~/nebula-shapely` by default (set `WORK=` to change that). The staged
+result is `$HOME/nebula-shapely/out`, containing `shapely/` and `Shapely-1.8.5.dist-info/`.
+Copy both into Moonraker's site-packages, replacing any previous copy. Use one `rsync` per
+directory so `--delete` only touches that directory:
+
+```sh
+rsync -a --delete -e 'ssh -p 2222' "$HOME/nebula-shapely/out/shapely/" \
+  root@nebula.local:/usr/data/moonraker/moonraker-env/lib/python3.8/site-packages/shapely/
+rsync -a --delete -e 'ssh -p 2222' \
+  "$HOME/nebula-shapely/out/Shapely-1.8.5.dist-info/" \
+  root@nebula.local:/usr/data/moonraker/moonraker-env/lib/python3.8/site-packages/Shapely-1.8.5.dist-info/
+```
+
+Verify with Moonraker's interpreter, not Entware's `python3`:
+
+```sh
+/usr/data/moonraker/moonraker-env/bin/python -c \
+  'import shapely; print(shapely.__version__, shapely.geos.geos_version_string)'
+```
+
+It should print `1.8.5 3.9.5-CAPI-1.14.5`. Object processing runs in a `metadata.py`
+subprocess, so no Moonraker restart is needed; the next uploaded G-code uses the new install.
+Check `printer_data/logs/moonraker.log` for `Performing Object Processing` and the generated
+`EXCLUDE_OBJECT_DEFINE` lines.
+
+Two device-specific fixes are baked into the script:
+
+- **Hard-float FP64, nan2008.** The pad's system libc and Python use the
+  `EF_MIPS_NAN2008` FP64 ABI, so GEOS is built with
+  `-mcpu=mips32r2+nan2008 -mfp64` for `mipsel-linux-gnueabihf.2.29`. A soft-float build
+  looks fine until GEOS touches floating point.
+- **Loader name.** Zig's glibc C++ link records `NEEDED ld.so.1`, but the pad's loader is
+  `/lib/ld-linux-mipsn8.so.1`. The script runs
+  `patchelf --replace-needed ld.so.1 ld-linux-mipsn8.so.1`, which rewrites both the
+  `DT_NEEDED` entry and its matching `Verneed` record, so glibc reuses the already-loaded
+  dynamic linker and its `__tls_get_addr@GLIBC_2.3`. Removing only the `NEEDED` entry
+  aborts startup with `_dl_check_map_versions: Assertion 'needed != NULL' failed`.
+
+The libraries keep an `$ORIGIN` runpath so `shapely/.libs` is found relative to the module,
+whatever path Moonraker's venv lives at.
 
 ## Known limitations
 
