@@ -1,13 +1,20 @@
 # nebula-openssh
 
-Packages for the **Nebula pad** (Ingenic X2000 / XBurst2, MIPS32r2, little-endian,
-soft-float, Linux 4.4.94, glibc 2.29 system):
+Packages and prebuilt add-ons for the **Nebula pad** (Ingenic X2000 / XBurst2, MIPS32r2,
+little-endian, soft-float, Linux 4.4.94, glibc 2.29 system):
 
 | Package | Version | What it does |
 | --- | --- | --- |
 | `openssh-nebula` | 10.6p2-4 | OpenSSH 10.6p2 `sshd` server, plus `ssh`, `ssh-keygen`, `scp`, `sftp-server` |
 | `nebula-mdns` | 1.3-1 | Announces `nebula.local` and its services over mDNS (Bonjour) at startup |
 | `nebula-printerwatch` | 1.0-1 | Watches the 3D printer motherboard connection and primes the pad for printing when it powers back on |
+
+Prebuilt add-ons (release archives, not opkg packages):
+
+| Add-on | Version | What it does |
+| --- | --- | --- |
+| [Pillow](https://github.com/mattwaltbriggs/nebula-openssh/releases/tag/pillow-13.0.0) | 13.0.0 | Pillow for the pad's OctoEverywhere Python 3.14 venv, enabling images in notifications |
+| [Shapely + GEOS](https://github.com/mattwaltbriggs/nebula-openssh/releases/tag/shapely-1.8.5) | 1.8.5 / 3.9.5 | Shapely and GEOS for the pad's Moonraker Python 3.8 venv, enabling G-code object processing (`EXCLUDE_OBJECT_DEFINE`) |
 
 Install `openssh-nebula` first. `nebula-mdns` is optional, but it's what lets you use
 `ssh -p 2222 root@nebula.local` and find the pad in Bonjour browsers.
