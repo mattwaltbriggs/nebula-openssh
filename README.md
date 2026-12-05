@@ -229,6 +229,10 @@ The script needs `curl`, `tar` and `python3` on the host. It downloads Zig 0.17.
 build/build-pillow.sh
 ```
 
+A prebuilt archive is attached to the [Pillow 13.0.0
+release](https://github.com/mattwaltbriggs/nebula-openssh/releases/tag/pillow-13.0.0). If you only
+need to install Pillow, use that instead of building it.
+
 The staged result is `$HOME/nebula-pillow/out`, containing `PIL` and
 `Pillow-13.0.0.dist-info` (override the work directory with `WORK=/path build/build-pillow.sh`).
 Copy both into the venv, replacing any previous copy. Use one `rsync` per directory so `--delete`
@@ -248,6 +252,11 @@ Then restart OctoEverywhere once and verify Pillow in the venv:
 /usr/data/octoeverywhere-env/bin/python3 -c \
   'from PIL import Image; im = Image.new("RGB", (8, 8), "red"); print(im.size, im.mode)'
 ```
+
+To install the prebuilt release instead, download the tarball, remove the old `PIL` and
+`Pillow-13.0.0.dist-info` from site-packages, and extract the tarball there. Its top level is
+`PIL/` and `Pillow-13.0.0.dist-info/`, so run `tar` from the site-packages directory (the release
+notes have the exact commands and checksum).
 
 The `dist-info` marks Pillow as installed so pip doesn't try to rebuild it when OctoEverywhere
 updates its dependencies. To move to a new Pillow release, set `PILLOW_VER` when running the
