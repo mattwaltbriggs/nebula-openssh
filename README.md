@@ -209,11 +209,49 @@ mv /usr/data/octoeverywhere-env.new /usr/data/octoeverywhere-env
 /etc/init.d/S66octoeverywhere_service restart
 ```
 
+`pillow` is filtered out of that list because PyPI has no MIPS wheel and it can't be compiled on
+the pad. Install the cross-built copy described below after the venv is in place.
+
 Check `/usr/data/printer_data/logs/octoeverywhere.log` for `Handshake complete`. Don't restart
 repeatedly: OctoEverywhere rate-limits rapid reconnects.
 
-`pillow` is left out because it has no MIPS wheel and can't be built on the pad. Without it,
-OctoEverywhere notifications have no images.
+### Pillow (images in notifications)
+
+Pillow is needed for images in OctoEverywhere notifications. `build/build-pillow.sh` cross-builds
+it for the pad from a Mac or Linux host using Zig, zlib and IJG libjpeg. The target is MIPS32r2
+little-endian, soft-float, glibc 2.27 (the Entware runtime in `/usr/data/opt/lib`, not the 2.29
+system libc) and CPython 3.14, matching the pad's interpreter.
+
+The script needs `curl`, `tar` and `python3` on the host. It downloads Zig 0.17.1, the Entware
+`python3-dev` headers, zlib, libjpeg and the Pillow source on first run:
+
+```sh
+build/build-pillow.sh
+```
+
+The staged result is `$HOME/nebula-pillow/out`, containing `PIL` and
+`Pillow-13.0.0.dist-info` (override the work directory with `WORK=/path build/build-pillow.sh`).
+Copy both into the venv, replacing any previous copy. Use one `rsync` per directory so `--delete`
+only touches that directory:
+
+```sh
+rsync -a --delete -e 'ssh -p 2222' "$HOME/nebula-pillow/out/PIL/" \
+  root@nebula.local:/usr/data/octoeverywhere-env/lib/python3.14/site-packages/PIL/
+rsync -a --delete -e 'ssh -p 2222' \
+  "$HOME/nebula-pillow/out/Pillow-13.0.0.dist-info/" \
+  root@nebula.local:/usr/data/octoeverywhere-env/lib/python3.14/site-packages/Pillow-13.0.0.dist-info/
+```
+
+Then restart OctoEverywhere once and verify Pillow in the venv:
+
+```sh
+/usr/data/octoeverywhere-env/bin/python3 -c \
+  'from PIL import Image; im = Image.new("RGB", (8, 8), "red"); print(im.size, im.mode)'
+```
+
+The `dist-info` marks Pillow as installed so pip doesn't try to rebuild it when OctoEverywhere
+updates its dependencies. To move to a new Pillow release, set `PILLOW_VER` when running the
+script and copy the new directory name.
 
 The pad's OctoEverywhere camera capture can't resolve `nebula.local` through mDNS, so point the
 name at the loopback address on the pad only. LAN devices still use mDNS:
